@@ -31,9 +31,10 @@ export default function ProductsPage() {
     setLoading(true);
     try {
       let url = `/products?page=${currentPage}&limit=${pageSize}`;
-      if (search.name) url += `&keyword=${encodeURIComponent(search.name)}`;
+      if (search.name) url += `&search=${encodeURIComponent(search.name)}`;
       if (search.category) url += `&categoryId=${search.category}`;
-      // In a real app we'd also pass price/stock filters if backend supports it
+      if (search.price) url += `&minPrice=${search.price}`;
+      if (search.stock) url += `&stock=${search.stock}`;
 
       const response: any = await axiosClient.get(url);
       setProducts(response.data || []);

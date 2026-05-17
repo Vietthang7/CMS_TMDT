@@ -42,7 +42,12 @@ export default function OrdersPage() {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const response: any = await axiosClient.get(`/orders?page=${currentPage}&limit=${pageSize}`);
+      let url = `/orders?page=${currentPage}&limit=${pageSize}`;
+      if (filter !== 'all') {
+        url += `&status=${filter}`;
+      }
+      
+      const response: any = await axiosClient.get(url);
       setOrders(response.data || []);
       if (response.meta) {
         setTotalPages(response.meta.totalPages);
@@ -57,16 +62,13 @@ export default function OrdersPage() {
 
   useEffect(() => {
     fetchOrders();
-  }, [currentPage, pageSize]);
+  }, [currentPage, pageSize, filter]);
 
-  /* ===== FILTER (Client side for now, could be server side later) ===== */
-
-  const filtered = filter === 'all' 
-    ? orders 
-    : orders.filter(o => o.status === filter);
+  /* ===== FILTER ===== */
 
   const handleFilterChange = (s: string) => {
     setFilter(s);
+    setCurrentPage(1); // Reset to first page when filter changes
   };
 
   const handlePageSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -121,32 +123,44 @@ export default function OrdersPage() {
 
       {/* ===== FILTER ===== */}
 
-      <div className="flex gap-3 mb-6 flex-wrap">
-
-        {['all','pending','confirmed','shipped','delivered','cancelled'].map(s => (
-
-          <button
-            key={s}
-            onClick={() => handleFilterChange(s)}
-            className={`px-6 py-2 rounded-full text-sm font-medium ${
-              filter === s
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 hover:bg-gray-300'
-            }`}
-          >
-
-            {s === 'all' && 'Tất cả'}
-            {s === 'pending' && 'Chờ duyệt'}
-            {s === 'confirmed' && 'Đã xác nhận'}
-            {s === 'shipped' && 'Đang giao'}
-            {s === 'delivered' && 'Đã giao'}
-            {s === 'cancelled' && 'Đã huỷ'}
-
-          </button>
-
-        ))}
-
-      </div>
+      {(() => {
+        const tabs: { key: string; label: string; icon: string; active: string; inactive: string }[] = [
+          { key: 'all',       label: 'Tất cả',      icon: '☰',  active: '#2563eb', inactive: '#64748b' },
+          { key: 'pending',   label: 'Chờ duyệt',   icon: '⏳', active: '#d97706', inactive: '#64748b' },
+          { key: 'confirmed', label: 'Đã xác nhận', icon: '✔',  active: '#059669', inactive: '#64748b' },
+          { key: 'shipped',   label: 'Đang giao',   icon: '🚚', active: '#2563eb', inactive: '#64748b' },
+          { key: 'delivered', label: 'Đã giao',     icon: '✅', active: '#10b981', inactive: '#64748b' },
+          { key: 'cancelled', label: 'Đã huỷ',      icon: '✕',  active: '#dc2626', inactive: '#64748b' },
+        ];
+        return (
+          <div style={{
+            display: 'inline-flex', background: '#f1f5f9', borderRadius: '14px',
+            padding: '5px', gap: '2px', marginBottom: '24px', flexWrap: 'wrap',
+          }}>
+            {tabs.map(t => {
+              const isActive = filter === t.key;
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => handleFilterChange(t.key)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                    padding: '7px 16px', borderRadius: '10px', border: 'none',
+                    fontSize: '13px', fontWeight: isActive ? 600 : 500,
+                    cursor: 'pointer', transition: 'all 0.15s',
+                    background: isActive ? '#fff' : 'transparent',
+                    color: isActive ? t.active : t.inactive,
+                    boxShadow: isActive ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+                  }}
+                >
+                  <span style={{ fontSize: '13px' }}>{t.icon}</span>
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* ===== TABLE ===== */}
 
@@ -172,11 +186,11 @@ export default function OrdersPage() {
               <tr>
                 <td colSpan={5} className="p-4 text-center text-gray-500">Đang tải dữ liệu...</td>
               </tr>
-            ) : filtered.length === 0 ? (
+            ) : orders.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-4 text-center text-gray-500">Không có đơn hàng nào</td>
               </tr>
-            ) : filtered.map(o => (
+            ) : orders.map(o => (
 
               <tr key={o.id} className="border-t hover:bg-gray-50">
 
@@ -284,85 +298,79 @@ export default function OrdersPage() {
 
       {/* ===== PAGINATION ===== */}
 
-      <div className="flex items-center justify-between flex-wrap gap-3 mt-6">
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        flexWrap: 'wrap', gap: '12px', marginTop: '20px',
+        background: '#fff', borderRadius: '12px', padding: '14px 20px',
+        border: '1px solid #e2e8f0',
+      }}>
 
-        <div className="text-sm text-gray-500">
-          Trang <strong>{currentPage}</strong> / <strong>{totalPages || 1}</strong>
-          · Tổng <strong>{totalItems}</strong> đơn
-        </div>
+        {/* Info */}
+        <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+          Trang{' '}
+          <span style={{ fontWeight: 600, color: '#1e293b' }}>{currentPage}</span>
+          {' '}/ <span style={{ fontWeight: 600, color: '#1e293b' }}>{totalPages || 1}</span>
+          <span style={{ margin: '0 8px', color: '#cbd5e1' }}>·</span>
+          Tổng <span style={{ fontWeight: 600, color: '#1e293b' }}>{totalItems}</span> đơn
+        </p>
 
-        <div className="flex gap-2">
+        {/* Page buttons */}
+        <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+          {([
+            { label: '«', action: () => setCurrentPage(1), disabled: currentPage === 1 },
+            { label: '‹', action: () => setCurrentPage(p => Math.max(p - 1, 1)), disabled: currentPage === 1 },
+          ] as const).map((btn, i) => (
+            <button key={i} onClick={btn.action} disabled={btn.disabled} style={{
+              width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0',
+              background: '#fff', fontSize: '13px', cursor: btn.disabled ? 'not-allowed' : 'pointer',
+              opacity: btn.disabled ? 0.4 : 1, fontWeight: 600, color: '#64748b',
+            }}>{btn.label}</button>
+          ))}
 
-          <button
-            onClick={() => setCurrentPage(1)}
-            disabled={currentPage === 1}
-            className="px-3 py-1 rounded-lg border text-sm disabled:opacity-40"
-          >
-            ««
-          </button>
-
-          <button
-            onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-            disabled={currentPage === 1}
-            className="px-3 py-1 rounded-lg border text-sm disabled:opacity-40"
-          >
-            ‹
-          </button>
-
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-
+          {Array.from({ length: totalPages || 1 }, (_, i) => i + 1).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
-              className={`px-3 py-1 rounded-lg border text-sm ${
-                currentPage === page
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : ''
-              }`}
-            >
-              {page}
-            </button>
-
+              style={{
+                width: '32px', height: '32px', borderRadius: '8px', border: '1px solid',
+                fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+                borderColor: currentPage === page ? '#2563eb' : '#e2e8f0',
+                background: currentPage === page ? '#2563eb' : '#fff',
+                color: currentPage === page ? '#fff' : '#374151',
+              }}
+            >{page}</button>
           ))}
 
-          <button
-            onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-            disabled={currentPage === totalPages || totalPages === 0}
-            className="px-3 py-1 rounded-lg border text-sm disabled:opacity-40"
-          >
-            ›
-          </button>
-
-          <button
-            onClick={() => setCurrentPage(totalPages)}
-            disabled={currentPage === totalPages || totalPages === 0}
-            className="px-3 py-1 rounded-lg border text-sm disabled:opacity-40"
-          >
-            »»
-          </button>
-
+          {([
+            { label: '›', action: () => setCurrentPage(p => Math.min(p + 1, totalPages)), disabled: currentPage === totalPages || totalPages === 0 },
+            { label: '»', action: () => setCurrentPage(totalPages), disabled: currentPage === totalPages || totalPages === 0 },
+          ] as const).map((btn, i) => (
+            <button key={i} onClick={btn.action} disabled={btn.disabled} style={{
+              width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0',
+              background: '#fff', fontSize: '13px', cursor: btn.disabled ? 'not-allowed' : 'pointer',
+              opacity: btn.disabled ? 0.4 : 1, fontWeight: 600, color: '#64748b',
+            }}>{btn.label}</button>
+          ))}
         </div>
 
-        <div className="flex items-center gap-2 text-sm">
-
-          <label className="text-gray-500">
-            Bản ghi/trang:
-          </label>
-
+        {/* Page size */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '13px', color: '#64748b' }}>Hiển thị</span>
           <select
             value={pageSize}
             onChange={handlePageSizeChange}
-            className="border rounded-lg px-3 py-1"
+            style={{
+              border: '1px solid #e2e8f0', borderRadius: '8px',
+              padding: '5px 10px', fontSize: '13px', color: '#1e293b',
+              background: '#f8fafc', cursor: 'pointer', outline: 'none',
+            }}
           >
-
             <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={30}>30</option>
-            <option value={40}>40</option>
             <option value={50}>50</option>
-
           </select>
-
+          <span style={{ fontSize: '13px', color: '#64748b' }}>đơn/trang</span>
         </div>
 
       </div>
