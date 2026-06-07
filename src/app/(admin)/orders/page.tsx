@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import axiosClient from '@/lib/axiosClient';
 import CreateOrderModal from '@/components/admin/modals/CreateOrderModal';
+import OrderDetailModal from '@/components/admin/modals/OrderDetailModal';
 import './orders.css';
 
 type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -36,6 +37,7 @@ export default function OrdersPage() {
   const [totalItems, setTotalItems] = useState(0);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   /* ===== FETCH DATA ===== */
 
@@ -194,7 +196,14 @@ export default function OrdersPage() {
 
               <tr key={o.id} className="border-t hover:bg-gray-50">
 
-                <td className="p-4 font-mono text-blue-700 font-semibold">{o.orderCode || o.id.split('-')[0]}</td>
+                <td className="p-4 font-mono text-blue-700 font-semibold">
+                  <button
+                    onClick={() => setSelectedOrderId(o.id)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontWeight: 600, fontFamily: 'monospace', fontSize: '14px', padding: 0, textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                  >
+                    {o.orderCode || o.id.split('-')[0]}
+                  </button>
+                </td>
 
                 <td className="p-4 font-medium">
                   {o.user ? `${o.user.firstName} ${o.user.lastName}` : 'Khách vãng lai'}
@@ -246,43 +255,31 @@ export default function OrdersPage() {
 
                 <td className="p-4 text-center">
 
-                  {filter === 'cancelled' ? (
+                  <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => setSelectedOrderId(o.id)}
+                      style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', padding: '6px 14px', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Chi tiết
+                    </button>
 
-                    <span className="text-red-500 text-sm">
-                      Đơn đã huỷ
-                    </span>
-
-                  ) : (
-
-                    <>
-                      {o.status === 'pending' && (
-
-                        <>
-                          <button
-                            onClick={() => confirmOrder(o.id)}
-                            className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm mr-2 hover:bg-green-700"
-                          >
-                            Xác nhận
-                          </button>
-
-                          <button
-                            onClick={() => cancelOrder(o.id)}
-                            className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm hover:bg-red-700"
-                          >
-                            Huỷ
-                          </button>
-                        </>
-
-                      )}
-
-                      {o.status !== 'pending' && (
-                        <span className="text-gray-400 text-sm">
-                          Đã xử lý
-                        </span>
-                      )}
-                    </>
-
-                  )}
+                    {o.status === 'pending' && filter !== 'cancelled' && (
+                      <>
+                        <button
+                          onClick={() => confirmOrder(o.id)}
+                          className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm hover:bg-green-700"
+                        >
+                          Xác nhận
+                        </button>
+                        <button
+                          onClick={() => cancelOrder(o.id)}
+                          className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm hover:bg-red-700"
+                        >
+                          Huỷ
+                        </button>
+                      </>
+                    )}
+                  </div>
 
                 </td>
 
@@ -376,9 +373,17 @@ export default function OrdersPage() {
       </div>
 
       {showCreateModal && (
-        <CreateOrderModal 
-          onClose={() => setShowCreateModal(false)} 
-          onSave={() => fetchOrders()} 
+        <CreateOrderModal
+          onClose={() => setShowCreateModal(false)}
+          onSave={() => fetchOrders()}
+        />
+      )}
+
+      {selectedOrderId && (
+        <OrderDetailModal
+          orderId={selectedOrderId}
+          onClose={() => setSelectedOrderId(null)}
+          onStatusChange={() => fetchOrders()}
         />
       )}
 
